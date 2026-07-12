@@ -1,36 +1,26 @@
+<div align="center">
+
 # OpenClamshell
 
-Keep your MacBook open for its keyboard, trackpad, Touch ID, camera, microphones, and speakers while using only an external display.
+**Open lid. External display only.**
 
-OpenClamshell is a small, native macOS command-line tool that can disable the built-in display without closing the lid and restore it automatically when the external display is physically disconnected.
+[![CI](https://img.shields.io/github/actions/workflow/status/xiaohuang-6/OpenClamshell/ci.yml?branch=main&style=flat-square&label=build)](https://github.com/xiaohuang-6/OpenClamshell/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/xiaohuang-6/OpenClamshell?style=flat-square)](https://github.com/xiaohuang-6/OpenClamshell/releases/latest)
+![Platform](https://img.shields.io/badge/macOS-13%2B-111827?style=flat-square&logo=apple)
+![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-tested-2563eb?style=flat-square)
+[![License](https://img.shields.io/github/license/xiaohuang-6/OpenClamshell?style=flat-square)](LICENSE)
 
-## Why this exists
+<img src="assets/hero.png" alt="An open MacBook with its built-in display off beside an active external monitor" width="100%">
 
-macOS supports closed-display mode, but it does not provide a built-in equivalent of Windows' “Show only on display 2” while the MacBook remains open. Lowering brightness to zero only turns off the backlight: the display remains part of the desktop and WindowServer continues to manage it.
+Keep the MacBook keyboard, trackpad, Touch ID, camera, microphones, and speakers—without rendering a second desktop you do not use.
 
-OpenClamshell performs a real display disable and watches the physical DisplayPort/HDMI hot-plug signal. The hardware signal matters because CoreGraphics can retain a disconnected external monitor as an online “ghost display” after the built-in panel has been disabled.
+</div>
 
-## Features
+| Real display disable | Automatic recovery | Lightweight and local |
+|:---:|:---:|:---:|
+| The built-in panel leaves the desktop layout. | Unplug the monitor and the MacBook screen returns. | Native Swift, no sudo, no NVRAM, no network. |
 
-- Truly disables the built-in display while the lid remains open
-- Preserves the MacBook keyboard, trackpad, Touch ID, camera, microphones, and speakers
-- Automatically restores the built-in display after a physical disconnect
-- Continues recovery checks after sleep and wake
-- Refuses to disable the built-in display unless an external display is physically connected
-- Runs as a lightweight native Apple Silicon background process
-- Requires no root access, NVRAM changes, kernel extensions, or network access
-- Provides `mac-screen-on` and `mac-screen-off` compatibility commands
-
-## Requirements
-
-- Apple Silicon MacBook
-- macOS 13 or later
-- Xcode Command Line Tools
-- An external display connected over USB-C/DisplayPort or HDMI
-
-The initial implementation was developed and hardware-tested on a 14-inch M1 Max MacBook Pro running macOS Tahoe with a USB-C DisplayPort monitor.
-
-## Install from source
+## Quick start
 
 ```bash
 git clone https://github.com/xiaohuang-6/OpenClamshell.git
@@ -38,50 +28,52 @@ cd OpenClamshell
 ./scripts/install.sh
 ```
 
-The installer builds the release binary, places it in `~/.local/bin`, creates compatibility aliases, and starts the per-user LaunchAgent.
-
-Make sure `~/.local/bin` is in your shell `PATH`.
-
-## Usage
-
-Disable the built-in display:
+Then turn off the built-in display:
 
 ```bash
 openclamshell off
 ```
 
-Restore it:
+The watcher starts at login and restores the built-in display when the external cable is removed.
 
-```bash
-openclamshell on
-```
+<p align="center">
+  <img src="assets/auto-recovery.svg" alt="OpenClamshell automatic display recovery flow" width="100%">
+</p>
 
-Inspect the current state:
+## Commands
 
-```bash
-openclamshell status
-```
+| Command | What it does |
+|---|---|
+| `openclamshell off` | Safely disable the built-in display |
+| `openclamshell on` | Restore the built-in display |
+| `openclamshell status` | Show logical and physical display state |
+| `openclamshell watch` | Run automatic recovery in the foreground |
+| `mac-screen-off` / `mac-screen-on` | Compatibility aliases |
 
-The compatibility commands are also available:
+> [!IMPORTANT]
+> The safety check refuses to turn off the built-in display unless a physical external connection is detected.
 
-```bash
-mac-screen-off
-mac-screen-on
-```
+## Why not set brightness to zero?
 
-The watcher starts automatically after installation. To run it manually:
+Zero brightness only switches off the backlight. The panel stays in the desktop layout, so WindowServer still manages it and windows can disappear onto the dark screen. OpenClamshell disables the display itself.
 
-```bash
-openclamshell watch
-```
+<details>
+<summary><strong>How automatic recovery works</strong></summary>
 
-## Safety behavior
+CoreGraphics can retain an unplugged monitor as an online “ghost display.” OpenClamshell therefore checks the physical DisplayPort/HDMI hot-plug signal through IOKit. When the cable is gone and the built-in panel is disabled, it restores the panel and retries after sleep or wake if necessary.
 
-`openclamshell off` checks both the CoreGraphics display list and the physical IOKit connection state. If an external display is not physically connected, it leaves the built-in display enabled.
+macOS has no public API for this feature. OpenClamshell dynamically loads `CGSConfigureDisplayEnabled` and fails closed if the symbol is unavailable. It does not require root access, Input Monitoring, a kernel extension, or an internet connection. See [SECURITY.md](SECURITY.md).
 
-The watcher checks the physical hot-plug state every two seconds. If the external cable is removed while the built-in display is disabled, recovery is retried until the built-in display returns. It does not monitor keyboard or pointer input and does not require Input Monitoring permission.
+</details>
 
-If recovery does not occur after a macOS update, reconnect the external display and run `openclamshell on`, or restart the Mac.
+## Compatibility
+
+- Apple Silicon MacBook
+- macOS 13 or later
+- USB-C/DisplayPort or HDMI external display
+- Xcode Command Line Tools for source installation
+
+Tested on a 14-inch M1 Max MacBook Pro running macOS Tahoe. USB-C/DisplayPort is the best-tested path; some docks keep their physical hot-plug signal asserted after a monitor is removed.
 
 ## Uninstall
 
@@ -89,26 +81,13 @@ If recovery does not occur after a macOS update, reconnect the external display 
 ./scripts/uninstall.sh
 ```
 
-The uninstaller attempts to restore the built-in display, then removes the binary, aliases, and LaunchAgent.
+The uninstaller restores the built-in display before removing the binary and LaunchAgent.
 
-## How it works
+## Contributing
 
-- CoreGraphics identifies online built-in and external displays.
-- The private `CGSConfigureDisplayEnabled` function changes the enabled state because macOS has no public equivalent.
-- IOKit reads the physical DisplayPort/HDMI HPD state instead of trusting CoreGraphics after a disconnect.
-- A per-user LaunchAgent runs the watcher without root privileges.
+Hardware reports are especially useful. Include the Mac model, macOS version, connection type, and dock model when relevant. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-See [SECURITY.md](SECURITY.md) for the private API and security model.
-
-## Known limitations
-
-- Private macOS APIs can change without notice.
-- USB-C/DisplayPort is the best-tested connection type.
-- Some docks may keep HPD asserted after the monitor is physically disconnected.
-- The tool is not sandboxed or eligible for the Mac App Store because it uses a private API.
-- Intel Macs have not been tested.
-
-Hardware reports and focused pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+If OpenClamshell fixes your setup, consider starring the repository—it helps other MacBook users find it.
 
 ## License
 
