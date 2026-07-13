@@ -20,13 +20,27 @@ public enum RecoveryAction: Equatable, Sendable {
 }
 
 public enum RecoveryPolicy {
-  public static func action(for snapshot: DisplaySnapshot) -> RecoveryAction {
-    guard snapshot.builtInOnline == 0 else {
+  public static func action(
+    for snapshot: DisplaySnapshot,
+    previousPhysicalExternalConnected: Bool? = nil
+  ) -> RecoveryAction {
+    // CoreGraphics can keep a disconnected monitor in its online list after
+    // the built-in panel is disabled. Physical HPD state is authoritative.
+    guard !snapshot.physicalExternalConnected else {
       return .none
     }
 
-    // CoreGraphics can keep a disconnected monitor in its online list after
-    // the built-in panel is disabled. Physical HPD state is authoritative.
-    return snapshot.physicalExternalConnected ? .none : .restoreBuiltIn
+    if snapshot.builtInOnline == 0 {
+      return .restoreBuiltIn
+    }
+
+    // A long-running CoreGraphics client can also retain a stale built-in
+    // display entry. Treat a physical disconnect edge as a recovery request
+    // even when the cached built-in count incorrectly remains nonzero.
+    if previousPhysicalExternalConnected == true {
+      return .restoreBuiltIn
+    }
+
+    return .none
   }
 }

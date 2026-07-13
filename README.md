@@ -60,7 +60,7 @@ Zero brightness only switches off the backlight. The panel stays in the desktop 
 <details>
 <summary><strong>How automatic recovery works</strong></summary>
 
-CoreGraphics can retain an unplugged monitor as an online “ghost display.” OpenClamshell therefore checks the physical DisplayPort/HDMI hot-plug signal through IOKit. When the cable is gone and the built-in panel is disabled, it restores the panel and retries after sleep or wake if necessary.
+CoreGraphics can retain stale display entries after repeated sleep, wake, and hot-plug cycles. OpenClamshell therefore checks the physical DisplayPort/HDMI hot-plug signal through IOKit. When the cable is removed, the watcher launches a short-lived recovery helper with a fresh WindowServer connection, restores the built-in panel, and retries if necessary.
 
 macOS has no public API for this feature. OpenClamshell dynamically loads `CGSConfigureDisplayEnabled` and fails closed if the symbol is unavailable. It does not require root access, Input Monitoring, a kernel extension, or an internet connection. See [SECURITY.md](SECURITY.md).
 

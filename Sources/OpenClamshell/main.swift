@@ -1,7 +1,7 @@
 import Foundation
 import OpenClamshellCore
 
-private let version = "1.0.0"
+private let version = "1.0.1"
 
 private let help = """
   OpenClamshell \(version)
